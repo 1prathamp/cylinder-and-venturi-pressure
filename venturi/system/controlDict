@@ -1,0 +1,79 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solver          incompressibleFluid;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         4000;   // most tries allowed, it usually settles before that
+
+deltaT          1;
+
+writeControl    timeStep;
+
+writeInterval   $endTime;
+
+writeFormat     ascii;
+
+writePrecision  8;
+
+timeFormat      general;
+
+timePrecision   8;
+
+functions
+{
+    // pressure where the air comes in, saved at every step
+    #includeFunc patchAverage(name=inletPressure, patch=inlet, p)
+
+    // how close the first cell is to the wall, should be below about 1
+    #includeFunc yPlus
+
+    // pressure along the wall, which is what the taps feel
+    wallPressure
+    {
+        type            surfaces;
+        libs            ("libsampling.so");
+        writeControl    writeTime;
+        surfaceFormat   raw;
+        interpolationScheme cell;
+        fields          (p);
+        surfaces
+        {
+            tubeWall
+            {
+                type        patch;
+                patches     (tubeWall);
+                interpolate false;
+            }
+        }
+    }
+
+    // which way the air rubs on the wall. It flips where the flow lets go
+    wallShearStress
+    {
+        type            wallShearStress;
+        libs            ("libfieldFunctionObjects.so");
+        writeControl    writeTime;
+        patches         (tubeWall);
+    }
+}
+
+// ************************************************************************* //

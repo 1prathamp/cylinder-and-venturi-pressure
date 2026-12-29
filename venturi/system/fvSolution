@@ -1,0 +1,61 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      fvSolution;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solvers
+{
+    p
+    {
+        // GAMG got stuck on the long thin cells at the wall, this one is 4 times faster
+        solver          PCG;
+        preconditioner  DIC;
+        maxIter         3000;
+        tolerance       1e-09;
+        relTol          0.05;
+    }
+
+    "(U|k|omega)"
+    {
+        solver          smoothSolver;
+        smoother        symGaussSeidel;
+        tolerance       1e-09;
+        relTol          0.1;
+        maxIter         10;
+    }
+}
+
+SIMPLE
+{
+    consistent      yes;
+
+    // Stop once the answer has settled. U is left out on purpose: the sideways speed
+    // is zero, so its error is just rounding noise and never gets small
+    residualControl
+    {
+        p               2e-08;
+        "(k|omega)"     1e-07;
+    }
+}
+
+relaxationFactors
+{
+    equations
+    {
+        // 0.9 is faster, but one run went crazy with it and never settled
+        ".*"            0.7;
+    }
+}
+
+// ************************************************************************* //

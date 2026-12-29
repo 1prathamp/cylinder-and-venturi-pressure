@@ -1,0 +1,112 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      controlDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+solver          incompressibleFluid;
+
+startFrom       startTime;
+
+startTime       0;
+
+stopAt          endTime;
+
+endTime         80;     // one unit = the time the flow takes to cover one diameter
+
+// Starts tiny, then picks its own time steps so the flow never crosses more than
+// 1.5 cells in one step. With 4 cells, most of the runs blew up.
+deltaT          0.0001;
+
+adjustTimeStep  yes;
+
+maxCo           1.5;
+
+writeControl    adjustableRunTime;
+
+writeInterval   $endTime;
+
+writeFormat     ascii;
+
+writePrecision  8;
+
+timeFormat      general;
+
+timePrecision   8;
+
+averageFrom     30;     // skip the start, the shedding needs time to settle
+
+functions
+{
+    // lift and drag
+    forceCoeffs
+    {
+        type            forceCoeffs;
+        libs            ("libforces.so");
+        patches         (cylinder);
+        rho             rhoInf;
+        rhoInf          1;
+        magUInf         1;
+        lRef            1;
+        Aref            1;
+        CofR            (0 0 0);
+        liftDir         (0 1 0);
+        dragDir         (1 0 0);
+        pitchAxis       (0 0 1);
+        writeControl    timeStep;
+        writeInterval   10;
+    }
+
+    // average flow
+    average
+    {
+        type            fieldAverage;
+        libs            ("libfieldFunctionObjects.so");
+        writeControl    writeTime;
+        timeStart       $averageFrom;
+        mean            yes;
+        prime2Mean      no;
+        fields          (p U);
+    }
+
+    // average pressure on the cylinder, and where the flow comes in
+    surfacePressure
+    {
+        type            surfaces;
+        libs            ("libsampling.so");
+        writeControl    writeTime;
+        surfaceFormat   raw;
+        interpolationScheme cell;
+        fields          (pMean);
+        surfaces
+        {
+            cylinder
+            {
+                type        patch;
+                patches     (cylinder);
+                interpolate false;
+            }
+            inlet
+            {
+                type        patch;
+                patches     (inlet);
+                interpolate false;
+            }
+        }
+    }
+
+    // how close the first cell is to the wall, should be below about 1
+    #includeFunc yPlus
+}
+
+// ************************************************************************* //

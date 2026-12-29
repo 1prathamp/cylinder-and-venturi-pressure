@@ -1,0 +1,101 @@
+/*--------------------------------*- C++ -*----------------------------------*\
+  =========                 |
+  \\      /  F ield         | OpenFOAM: The Open Source CFD Toolbox
+   \\    /   O peration     | Website:  https://openfoam.org
+    \\  /    A nd           | Version:  14
+     \\/     M anipulation  |
+\*---------------------------------------------------------------------------*/
+FoamFile
+{
+    format      ascii;
+    class       dictionary;
+    location    "system";
+    object      blockMeshDict;
+}
+// * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * //
+
+// A thin slice of the venturi tube, like a slice of cake 5 degrees wide. The tube
+// is round, so one slice is enough. Everything is in inches, x = 0 is the start of the tube.
+
+convertToMeters 0.0254;
+
+refine          1;      // 1.5 = 1.5 times as many cells in each direction
+
+// straight pipe in front of the tube. We don't know how smooth the air was after the fan
+upstream        3;
+pipeCells       30;
+
+start           #calc "-$upstream";
+pipe            #calc "int(round($pipeCells*$refine))";
+inlet           #calc "int(round(20*$refine))";    // straight part before it narrows
+narrow          #calc "int(round(60*$refine))";    // narrowing part
+throat          #calc "int(round(45*$refine))";    // throat
+widen           #calc "int(round(120*$refine))";   // widening part
+across          #calc "int(round(80*$refine))";    // middle of the tube to the wall
+
+// radius times cos and sin of 2.5 degrees, for the inlet (1.5), throat (1) and exit (1.503)
+yi              1.49857233;
+zi              0.06542909;
+zim             -0.06542909;
+yt              0.99904822;
+zt              0.04361939;
+ztm             -0.04361939;
+ye              1.50156947;
+ze              0.06555994;
+zem             -0.06555994;
+
+vertices
+(
+    // middle of the tube
+    ($start 0 0) (0 0 0) (1 0 0) (3.778 0 0) (5.867 0 0) (14.01 0 0)
+    // wall, back
+    ($start $yi $zim) (0 $yi $zim) (1 $yi $zim) (3.778 $yt $ztm) (5.867 $yt $ztm) (14.01 $ye $zem)
+    // wall, front
+    ($start $yi $zi) (0 $yi $zi) (1 $yi $zi) (3.778 $yt $zt) (5.867 $yt $zt) (14.01 $ye $ze)
+);
+
+blocks
+(
+    // really thin cells at the wall
+    hex (0 1 7 6 0 1 13 12)    ($pipe $across 1)   simpleGrading (1 0.005 1)
+    hex (1 2 8 7 1 2 14 13)    ($inlet $across 1)  simpleGrading (1 0.005 1)
+    hex (2 3 9 8 2 3 15 14)    ($narrow $across 1) simpleGrading (1 0.005 1)
+    hex (3 4 10 9 3 4 16 15)   ($throat $across 1) simpleGrading (1 0.005 1)
+    hex (4 5 11 10 4 5 17 16)  ($widen $across 1)  simpleGrading (2 0.005 1)
+);
+
+boundary
+(
+    inlet
+    {
+        type patch;
+        faces ((0 12 6 0));
+    }
+    outlet
+    {
+        type patch;
+        faces ((5 11 17 5));
+    }
+    tubeWall
+    {
+        type wall;
+        faces ((6 12 13 7) (7 13 14 8) (8 14 15 9) (9 15 16 10) (10 16 17 11));
+    }
+    front
+    {
+        type wedge;
+        faces ((0 1 13 12) (1 2 14 13) (2 3 15 14) (3 4 16 15) (4 5 17 16));
+    }
+    back
+    {
+        type wedge;
+        faces ((0 6 7 1) (1 7 8 2) (2 8 9 3) (3 9 10 4) (4 10 11 5));
+    }
+    axis
+    {
+        type empty;
+        faces ((0 1 1 0) (1 2 2 1) (2 3 3 2) (3 4 4 3) (4 5 5 4));
+    }
+);
+
+// ************************************************************************* //
